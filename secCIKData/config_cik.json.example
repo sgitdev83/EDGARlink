@@ -1,0 +1,54 @@
+{
+  "version": "1.0",
+  "_comment": "Configuration file for SEC CIK Data Downloader",
+  "_documentation": "See CLAUDE.md for detailed field descriptions",
+  "_structure": "Downloads to {data_dir}/files/, metadata to {data_dir}/metadata/",
+
+  "base_dir": "/mnt/vpcStorage/data/secCIKData",
+  "data_dir": "/mnt/vpcStorage/data/secCIKData/data",
+  "log_dir": "/mnt/vpcStorage/data/secCIKData/logs",
+  "user_agent": "SEC File Downloader 2.0 (your.email@example.com)",
+  "timeout": 30,
+  "request_delay": 0.1,
+  "max_retries": 3,
+
+  "schedule_time": "09:00",
+  "cleanup_days": 30,
+
+  "min_disk_space_mb": 1000,
+  "min_disk_space_percent": 10,
+
+  "log_max_bytes": 10485760,
+  "log_backup_count": 5,
+
+  "allowed_domains": [
+    "www.sec.gov",
+    "data.sec.gov",
+    "www.iso20022.org"
+  ],
+
+  "alert_failure_threshold": 10,
+
+  "email_alerts": {
+    "enabled": false,
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "smtp_username": "your-email@gmail.com",
+    "smtp_password": "your-app-password-or-encrypted-password",
+    "smtp_password_encrypted": false,
+    "_comment_encryption": "Set smtp_password_encrypted to true if password is encrypted. Use --encrypt-password to generate encrypted password.",
+    "from_address": "your-email@gmail.com",
+    "to_addresses": [
+      "alert-recipient@example.com"
+    ]
+  },
+
+  "file_urls": {
+    "company_tickers": "https://www.sec.gov/files/company_tickers.json",
+    "company_tickers_exchange": "https://www.sec.gov/files/company_tickers_exchange.json",
+    "company_tickers_mf": "https://www.sec.gov/data/company_tickers_mf.json",
+    "cik_lookup_data": "https://www.sec.gov/Archives/edgar/cik-lookup-data.txt",
+    "market_identifier_codes": "https://www.iso20022.org/sites/default/files/ISO10383_MIC/ISO10383_MIC.csv",
+    "market_identifier_codes_xls": "https://www.iso20022.org/sites/default/files/ISO10383_MIC/ISO10383_MIC.xlsx"
+  }
+}

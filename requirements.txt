@@ -1,0 +1,22 @@
+# Core dependencies
+requests==2.32.3
+pandas==2.2.3
+numpy==2.1.2
+urllib3==2.2.1
+
+# Security - Password encryption
+cryptography==42.0.5
+
+# Scheduling
+schedule==1.2.0
+
+# File handling and JSON utilities
+python-dateutil==2.9.0.post0
+tqdm==4.66.5
+
+# Optional: for comparing daily JSON files and generating deltas
+deepdiff==8.0.1
+
+# Optional: for logging and environment variable management
+python-dotenv==1.0.1
+loguru==0.7.2

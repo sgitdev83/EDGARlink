@@ -1,0 +1,46 @@
+{
+  "version": "1.0",
+  "_comment": "Configuration file for SEC EDGAR Feed Downloader",
+  "_documentation": "See README.md and CLAUDE.md for detailed field descriptions",
+  "_structure": "Downloads to {data_dir}/files/YEAR/QTR/, metadata to {data_dir}/metadata/",
+
+  "base_dir": "https://www.sec.gov/Archives/edgar/Feed",
+  "data_dir": "/mnt/vpcStorage/data/secEdgarData/data",
+  "log_dir": "/mnt/vpcStorage/data/secEdgarData/logs",
+  "user_agent": "SEC EDGAR Downloader 2.0 (your.email@example.com)",
+  "timeout": 60,
+  "request_delay": 0.1,
+  "chunk_size": 8192,
+  "max_retries": 3,
+  "retry_delay": 5,
+  "years_to_check": 2,
+  "file_extensions": [
+    ".tar.gz",
+    ".nc.tar.gz",
+    ".gz",
+    ".zip"
+  ],
+  "log_max_bytes": 10485760,
+  "log_backup_count": 5,
+  "max_file_size_mb": 2000,
+  "min_disk_space_mb": 5000,
+  "min_disk_space_percent": 10,
+  "allowed_domains": [
+    "www.sec.gov",
+    "data.sec.gov"
+  ],
+  "alert_failure_threshold": 10,
+  "email_alerts": {
+    "enabled": false,
+    "smtp_host": "smtp.gmail.com",
+    "smtp_port": 587,
+    "smtp_username": "your-email@gmail.com",
+    "smtp_password": "your-app-password-or-encrypted-password",
+    "smtp_password_encrypted": false,
+    "_comment_encryption": "Set smtp_password_encrypted to true if password is encrypted. Use --encrypt-password to generate encrypted password.",
+    "from_address": "your-email@gmail.com",
+    "to_addresses": [
+      "alert-recipient@example.com"
+    ]
+  }
+}

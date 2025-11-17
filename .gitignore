@@ -1,0 +1,12 @@
+.venv
+.claude
+.idea
+CLAUDE.md
+secCIKData/data
+secCIKData/logs
+secCIKData/config*.json
+secCIKData/*.backup
+secEdgarData/data
+secEdgarData/logs
+secEdgarData/config*.json
+secEdgarData/*.backup
