@@ -39,6 +39,11 @@ from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
+# Import database tracking modules
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from common.db_config import get_db_connection
+from common.job_tracker import JobTracker
+
 # Script metadata
 __version__ = "1.0.0"
 __author__ = "Your Organization"
@@ -317,9 +322,17 @@ class SECDownloader:
         self.metadata = self._load_metadata()
         self._setup_session()
 
+        # Setup database connection and job tracker (will be None if disabled)
+        self.db_conn = None
+        self.job_tracker = None
+
     def set_logger(self, logger: logging.Logger):
         """Set the logger for this instance."""
         self.logger = logger
+
+        # Setup database tracking after logger is available
+        self.db_conn = get_db_connection(self.config, self.logger)
+        self.job_tracker = JobTracker(self.db_conn, self.logger)
 
     def _create_directories(self):
         """Create required directories with proper error handling."""
@@ -950,24 +963,40 @@ class SECDownloader:
         if dry_run:
             self._log_info("DRY RUN MODE - No files will be downloaded")
 
+        # Start job tracking
+        years_list = self._get_years_to_process(years_back, year_range)
+        job_data = self.job_tracker.start_job(
+            name="SEC EDGAR Feed Download",
+            triggered_by=self.config.get("triggered_by", "manual"),
+            tags=["sec", "edgar", "feed"] + [f"year-{y}" for y in years_list],
+            priority=5
+        ) if self.job_tracker else None
+        job_id = job_data['id'] if job_data else None
+
         # Check disk space first
         space_ok, space_msg = self._check_disk_space()
         if not space_ok:
             self._log_error(space_msg)
             self._send_alert("Disk Space Error", space_msg)
+            if job_id:
+                self.job_tracker.complete_job(job_id, 'failed', error_message=space_msg)
             return False
 
         try:
-            years = self._get_years_to_process(years_back, year_range)
+            years = years_list
             quarters = self._get_quarters()
 
             total_downloaded = 0
             total_skipped = 0
             errors = 0
+            total_quarters = len(years) * len(quarters)
+            processed_quarters = 0
 
             for year in years:
                 if shutdown_requested:
                     self._log_info("Shutdown requested, stopping year processing")
+                    if job_id:
+                        self.job_tracker.complete_job(job_id, 'cancelled', error_message="Shutdown requested")
                     break
 
                 self._log_info(f"Processing year: {year}")
@@ -998,6 +1027,12 @@ class SECDownloader:
 
                     total_downloaded += downloaded_count
                     total_skipped += skipped_count
+                    processed_quarters += 1
+
+                    # Update progress
+                    if job_id and total_quarters > 0:
+                        progress = (processed_quarters / total_quarters) * 100.0
+                        self.job_tracker.update_progress(job_id, progress, 'running')
 
                     action = "Would download" if dry_run else "Downloaded"
                     self._log_info(f"{year}/{quarter} complete. {action}: {downloaded_count}, Skipped: {skipped_count}")
@@ -1026,6 +1061,7 @@ class SECDownloader:
             self._log_info("="*80)
 
             # Send alert if errors exceed threshold
+            error_message = None
             if errors > 0 and not dry_run:
                 total_attempts = total_downloaded + errors
                 if total_attempts > 0:
@@ -1046,6 +1082,16 @@ Duration: {duration:.2f} seconds
 Please check logs for details.
 """
                         self._send_alert(subject, message)
+                        error_message = f"{errors} errors occurred (failure rate: {failure_rate:.1f}%)"
+
+            # Complete job tracking
+            if job_id and not dry_run:
+                if shutdown_requested:
+                    self.job_tracker.complete_job(job_id, 'cancelled', error_message="Shutdown requested")
+                elif errors == 0:
+                    self.job_tracker.complete_job(job_id, 'success')
+                else:
+                    self.job_tracker.complete_job(job_id, 'failed', error_message=error_message)
 
             if shutdown_requested:
                 self._log_info("Download interrupted by shutdown request")
@@ -1055,6 +1101,8 @@ Please check logs for details.
 
         except Exception as e:
             self._log_error(f"Fatal error during download: {e}")
+            if job_id:
+                self.job_tracker.complete_job(job_id, 'failed', error_message=str(e), error_details=str(e))
             raise
 
     def cleanup(self):
@@ -1064,6 +1112,8 @@ Please check logs for details.
                 self.session.close()
                 if self.logger:
                     self.logger.debug("HTTP session closed")
+            if hasattr(self, 'job_tracker') and self.job_tracker:
+                self.job_tracker.close()
         except Exception as e:
             if self.logger:
                 self.logger.error(f"Error during cleanup: {e}")

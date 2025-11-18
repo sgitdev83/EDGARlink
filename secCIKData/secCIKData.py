@@ -37,6 +37,11 @@ from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
+# Import database tracking modules
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from common.db_config import get_db_connection
+from common.job_tracker import JobTracker
+
 __version__ = "1.0.0"
 
 # Global flag for graceful shutdown
@@ -174,6 +179,10 @@ class ProductionSecDownloader:
 
         # Setup HTTP session with retry logic
         self._setup_session()
+
+        # Setup database connection and job tracker
+        self.db_conn = get_db_connection(config, self.logger)
+        self.job_tracker = JobTracker(self.db_conn, self.logger)
 
         # Statistics for monitoring
         self.stats = {
@@ -488,11 +497,22 @@ class ProductionSecDownloader:
         self.logger.info(f"Starting SEC CIK files download - Version {__version__}")
         self.logger.info("="*80)
 
+        # Start job tracking
+        job_data = self.job_tracker.start_job(
+            name="SEC CIK Data Download",
+            triggered_by=self.config.get("triggered_by", "manual"),
+            tags=["sec", "cik", "reference-data"],
+            priority=5
+        )
+        job_id = job_data['id'] if job_data else None
+
         # Check disk space first
         space_ok, space_msg = self._check_disk_space()
         if not space_ok:
             self.logger.error(space_msg)
             self._send_alert("Disk Space Error", space_msg)
+            if job_id:
+                self.job_tracker.complete_job(job_id, 'failed', error_message=space_msg)
             return False
 
         success_count = 0
@@ -502,12 +522,19 @@ class ProductionSecDownloader:
             # Check for shutdown request
             if shutdown_requested:
                 self.logger.warning("Shutdown requested, stopping downloads")
-                break
+                if job_id:
+                    self.job_tracker.complete_job(job_id, 'cancelled', error_message="Shutdown requested")
+                return False
 
             try:
                 result = self.download_file(url, file_key)
                 if result:
                     success_count += 1
+
+                # Update progress
+                if job_id:
+                    progress = (success_count / total_count) * 100.0
+                    self.job_tracker.update_progress(job_id, progress, 'running')
 
                 # Rate limiting
                 time.sleep(self.config.get("request_delay", 0.1))
@@ -532,6 +559,7 @@ class ProductionSecDownloader:
         self.logger.info("="*80)
 
         # Send alert if failures
+        error_message = None
         if self.stats["downloads_failed"] > 0:
             failure_rate = (self.stats["downloads_failed"] / total_count) * 100
             alert_threshold = self.config.get("alert_failure_threshold", 10)
@@ -550,6 +578,14 @@ Duration: {duration:.2f} seconds
 Please check logs for details: {self.logs_dir}/sec_cik_downloader.log
 """
                 self._send_alert(subject, message)
+                error_message = f"{self.stats['downloads_failed']} of {total_count} files failed (failure rate: {failure_rate:.1f}%)"
+
+        # Complete job tracking
+        if job_id:
+            if self.stats["downloads_failed"] == 0:
+                self.job_tracker.complete_job(job_id, 'success')
+            else:
+                self.job_tracker.complete_job(job_id, 'failed', error_message=error_message)
 
         return self.stats["downloads_failed"] == 0
 
@@ -710,6 +746,8 @@ Please check logs for details: {self.logs_dir}/sec_cik_downloader.log
             if hasattr(self, 'session'):
                 self.session.close()
                 self.logger.debug("HTTP session closed")
+            if hasattr(self, 'job_tracker'):
+                self.job_tracker.close()
         except Exception as e:
             if hasattr(self, 'logger'):
                 self.logger.error(f"Error during cleanup: {e}")

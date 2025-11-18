@@ -7,6 +7,9 @@ urllib3==2.2.1
 # Security - Password encryption
 cryptography==42.0.5
 
+# Database
+psycopg2-binary==2.9.9
+
 # Scheduling
 schedule==1.2.0
 
