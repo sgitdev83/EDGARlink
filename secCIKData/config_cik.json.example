@@ -29,6 +29,19 @@
 
   "alert_failure_threshold": 10,
 
+  "database": {
+    "enabled": false,
+    "_comment": "Set enabled to true to track job execution in PostgreSQL",
+    "host": "localhost",
+    "port": 5432,
+    "database": "sec_data",
+    "username": "sec_user",
+    "password": "",
+    "password_encrypted": false,
+    "_comment_encryption": "Set password_encrypted to true if password is encrypted. Use DB_ENCRYPTION_KEY environment variable.",
+    "connection_timeout": 10
+  },
+
   "email_alerts": {
     "enabled": false,
     "smtp_host": "smtp.gmail.com",
